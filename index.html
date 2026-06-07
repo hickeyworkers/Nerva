@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <title>нейроны — общая память</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            background: black;
+            overflow: hidden;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+        canvas {
+            display: block;
+            background: black;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            cursor: grab;
+            touch-action: pinch-zoom;
+        }
+        canvas:active {
+            cursor: grabbing;
+        }
+        .add-btn {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 10;
+            background: white;
+            border: none;
+            width: 56px;
+            height: 56px;
+            border-radius: 56px;
+            font-size: 28px;
+            font-weight: bold;
+            color: black;
+            cursor: pointer;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+            transition: 0.1s;
+            font-family: monospace;
+        }
+        .add-btn:active {
+            transform: scale(0.92);
+            background: #ddd;
+        }
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(8px);
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            visibility: hidden;
+            opacity: 0;
+            transition: 0.1s;
+        }
+        .modal.active {
+            visibility: visible;
+            opacity: 1;
+        }
+        .modal-card {
+            background: #1a1a1f;
+            border: 1px solid #3a3a40;
+            border-radius: 16px;
+            width: 300px;
+            max-width: 80%;
+            padding: 20px;
+            box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+        }
+        .modal-card input {
+            width: 100%;
+            background: #0a0a0f;
+            border: 1px solid #ffffff;
+            color: white;
+            padding: 12px 16px;
+            font-size: 16px;
+            border-radius: 8px;
+            outline: none;
+            font-family: monospace;
+            margin-bottom: 16px;
+        }
+        .modal-card button {
+            background: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            color: black;
+            cursor: pointer;
+            width: 100%;
+            font-family: monospace;
+        }
+        .modal-card button:active {
+            background: #ccc;
+        }
+        .info-empty {
+            position: fixed;
+            bottom: 100px;
+            left: 20px;
+            right: 20px;
+            text-align: center;
+            color: #555;
+            font-size: 14px;
+            font-family: monospace;
+            z-index: 5;
+            pointer-events: none;
+        }
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&display=swap');
+        
+        .welcome-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.4s ease;
+        }
+        .welcome-overlay.hide {
+            opacity: 0;
+            visibility: hidden;
+            display: none;
+        }
+        .welcome-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(125deg, 
+                #1a1a1a, 
+                #2a2a2a, 
+                #151515, 
+                #252525, 
+                #1a1a1a, 
+                #2f2f2f);
+            background-size: 400% 400%;
+            animation: grayGlow 10s ease infinite;
+            filter: blur(25px);
+            transform: scale(1.2);
+        }
+        @keyframes grayGlow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .welcome-glow {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, rgba(120,120,130,0.2), transparent 70%);
+            pointer-events: none;
+            animation: grayPulse 4s ease infinite;
+        }
+        @keyframes grayPulse {
+            0% { opacity: 0.3; }
+            50% { opacity: 0.7; }
+            100% { opacity: 0.3; }
+        }
+        .welcome-card {
+            position: relative;
+            background: #0a0a0a;
+            border: 1px solid #3a3a3a;
+            border-radius: 32px;
+            padding: 48px 56px 40px 56px;
+            text-align: center;
+            box-shadow: 0 0 80px rgba(80,80,90,0.4), 0 20px 40px rgba(0,0,0,0.6);
+            z-index: 2;
+            animation: cardFloat 0.6s ease;
+            width: 85%;
+            max-width: 500px;
+        }
+        @keyframes cardFloat {
+            from {
+                opacity: 0;
+                transform: scale(0.95) translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+        .welcome-card p {
+            color: #e0e0e0;
+            font-size: 28px;
+            font-weight: 600;
+            font-family: 'Playfair Display', serif;
+            letter-spacing: 1.5px;
+            text-shadow: 0 0 15px rgba(150,150,160,0.5);
+            margin-bottom: 12px;
+            line-height: 1.3;
+        }
+        .welcome-card small {
+            color: #888;
+            font-size: 12px;
+            font-family: 'Playfair Display', serif;
+            letter-spacing: 2px;
+            display: block;
+            text-transform: uppercase;
+            margin-bottom: 20px;
+        }
+        .welcome-hint {
+            color: #666;
+            font-size: 11px;
+            font-family: monospace;
+            letter-spacing: 1px;
+            margin-top: 16px;
+            padding-top: 16px;
+            border-top: 1px solid #2a2a2a;
+        }
+        .close-welcome {
+            position: absolute;
+            top: 16px;
+            right: 20px;
+            font-size: 28px;
+            color: #777;
+            cursor: pointer;
+            font-family: monospace;
+            padding: 4px 10px;
+            transition: 0.2s;
+            border-radius: 50%;
+        }
+        .close-welcome:hover {
+            color: #ccc;
+            text-shadow: 0 0 8px rgba(180,180,190,0.6);
+            transform: scale(1.05);
+        }
+        @media (max-width: 600px) {
+            .welcome-card {
+                padding: 36px 28px 32px 28px;
+                width: 90%;
+            }
+            .welcome-card p {
+                font-size: 22px;
+            }
+            .welcome-card small {
+                font-size: 10px;
+            }
+            .welcome-hint {
+                font-size: 9px;
+            }
+            .close-welcome {
+                top: 10px;
+                right: 14px;
+                font-size: 24px;
+            }
+        }
+        .loading-status {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            color: #666;
+            font-size: 11px;
+            font-family: monospace;
+            background: rgba(0,0,0,0.6);
+            padding: 4px 12px;
+            border-radius: 20px;
+            z-index: 15;
+            pointer-events: none;
+        }
+    </style>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    <button class="add-btn" id="addBtn">+</button>
+    <div class="info-empty" id="emptyHint" style="display:none;">✨ нажми + чтобы добавить заметку ✨</div>
+    <div class="loading-status" id="loadingStatus">подключение...</div>
+
+    <div class="welcome-overlay" id="welcomeOverlay">
+        <div class="welcome-bg"></div>
+        <div class="welcome-glow"></div>
+        <div class="welcome-card">
+            <div class="close-welcome" id="closeWelcomeBtn">✕</div>
+            <p>Все увидят твои заметки</p>
+            <small>✦ neural network ✦</small>
+            <div class="welcome-hint">приблизьте нейрон чтобы увидеть заметку</div>
+        </div>
+    </div>
+
+    <div class="modal" id="modal">
+        <div class="modal-card">
+            <input type="text" id="memoryInput" placeholder="что запомнить?" autocomplete="off">
+            <button id="saveMemoryBtn">сохранить</button>
+        </div>
+    </div>
+
+    <script>
+        // ========== FIREBASE КЛЮЧИ (ТВОИ ДАННЫЕ) ==========
+        const firebaseConfig = {
+            apiKey: "AIzaSyBoJ0S7c68DBn6ekk6aBiDhNVefg6XvvLM",
+            authDomain: "nerva-7de42.firebaseapp.com",
+            projectId: "nerva-7de42",
+            storageBucket: "nerva-7de42.firebasestorage.app",
+            messagingSenderId: "429267404595",
+            appId: "1:429267404595:web:59792824c7c42670daa046"
+        };
+        // =================================================
+        
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const memoriesRef = database.ref('memories');
+        
+        (function(){
+            let memories = [];
+            let nodes = [], edges = [];
+            let width, height;
+            let offsetX = 0, offsetY = 0;
+            let scale = 1.0;
+            let isDragging = false;
+            let dragStartX = 0, dragStartY = 0;
+            let lastOffsetX = 0, lastOffsetY = 0;
+            let initialPinchDistance = 0;
+            let initialScale = 1.0;
+            let animationTime = 0;
+            let animationId = null;
+            
+            const canvas = document.getElementById('canvas');
+            let ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            
+            function rebuildNetwork() {
+                nodes = [];
+                edges = [];
+                const count = memories.length;
+                if (count === 0) return;
+                
+                for (let i = 0; i < count; i++) {
+                    const t = i / Math.max(1, count - 1);
+                    const angle = t * Math.PI * 2.5;
+                    const radius = 80 + t * 180;
+                    let x = Math.cos(angle) * radius;
+                    let y = Math.sin(angle) * radius;
+                    
+                    x += (Math.sin(angle * 4) * 25);
+                    y += (Math.cos(angle * 3.7) * 25);
+                    
+                    nodes.push({
+                        id: i,
+                        text: memories[i],
+                        baseX: x,
+                        baseY: y,
+                        x: x,
+                        y: y,
+                        radius: 12,
+                        angleOffset: i * 1.2,
+                    });
+                }
+                
+                for (let i = 0; i < nodes.length; i++) {
+                    if (i > 0) edges.push([i-1, i]);
+                    if (i > 1) edges.push([i-2, i]);
+                    if (i === nodes.length-1 && nodes.length > 2) edges.push([i, 0]);
+                }
+                for (let k = 0; k < nodes.length * 1.2; k++) {
+                    let a = Math.floor(Math.random() * nodes.length);
+                    let b = Math.floor(Math.random() * nodes.length);
+                    if (a !== b && !edges.some(e => (e[0]===a && e[1]===b) || (e[0]===b && e[1]===a))) {
+                        edges.push([a, b]);
+                    }
+                }
+                
+                for (let iter = 0; iter < 35; iter++) {
+                    for (let i = 0; i < nodes.length; i++) {
+                        for (let j = i+1; j < nodes.length; j++) {
+                            const dx = nodes[i].baseX - nodes[j].baseX;
+                            const dy = nodes[i].baseY - nodes[j].baseY;
+                            const dist = Math.hypot(dx, dy);
+                            if (dist < 65) {
+                                const angle = Math.atan2(dy, dx);
+                                const push = (65 - dist) * 0.2;
+                                nodes[i].baseX += Math.cos(angle) * push;
+                                nodes[i].baseY += Math.sin(angle) * push;
+                                nodes[j].baseX -= Math.cos(angle) * push;
+                                nodes[j].baseY -= Math.sin(angle) * push;
+                            }
+                        }
+                    }
+                }
+                for (let i = 0; i < nodes.length; i++) {
+                    nodes[i].x = nodes[i].baseX;
+                    nodes[i].y = nodes[i].baseY;
+                }
+            }
+            
+            function updateNodes() {
+                animationTime += 0.02;
+                for (let node of nodes) {
+                    const driftX = Math.sin(animationTime * 0.7 + node.angleOffset) * 8;
+                    const driftY = Math.cos(animationTime * 0.5 + node.angleOffset * 1.3) * 6;
+                    node.x = node.baseX + driftX;
+                    node.y = node.baseY + driftY;
+                }
+            }
+            
+            function draw() {
+                if (!ctx) return;
+                ctx.clearRect(0, 0, width, height);
+                ctx.fillStyle = "#000000";
+                ctx.fillRect(0, 0, width, height);
+                
+                if (nodes.length === 0) return;
+                
+                ctx.save();
+                ctx.translate(offsetX, offsetY);
+                ctx.scale(scale, scale);
+                
+                ctx.lineWidth = 1.6 / scale;
+                ctx.strokeStyle = "#ffffff";
+                ctx.lineCap = "round";
+                for (let edge of edges) {
+                    const n1 = nodes[edge[0]];
+                    const n2 = nodes[edge[1]];
+                    if (!n1 || !n2) continue;
+                    ctx.beginPath();
+                    ctx.moveTo(n1.x, n1.y);
+                    ctx.lineTo(n2.x, n2.y);
+                    ctx.stroke();
+                }
+                
+                for (let node of nodes) {
+                    const pulse = 0.85 + Math.sin(animationTime * 3 + node.id) * 0.1;
+                    const r = (node.radius * pulse) / scale;
+                    
+                    ctx.beginPath();
+                    ctx.arc(node.x, node.y, r, 0, Math.PI * 2);
+                    ctx.fillStyle = "#ffffff";
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(node.x, node.y, r, 0, Math.PI * 2);
+                    ctx.strokeStyle = "#cccccc";
+                    ctx.lineWidth = 0.6 / scale;
+                    ctx.stroke();
+                    
+                    if (scale > 1.2) {
+                        let fontSize = 9;
+                        if (scale > 1.8) fontSize = 11;
+                        if (scale > 2.5) fontSize = 13;
+                        ctx.font = `${fontSize}px monospace, system-ui`;
+                        ctx.fillStyle = "#ffffff";
+                        ctx.fillText(node.text, node.x + r + 5, node.y + 4);
+                    }
+                }
+                
+                ctx.restore();
+            }
+            
+            function addMemoryToFirebase(text) {
+                if (!text.trim()) return;
+                memories.push(text.trim());
+                memoriesRef.set(memories);
+            }
+            
+            function loadFromFirebase() {
+                const loadingDiv = document.getElementById('loadingStatus');
+                if (loadingDiv) loadingDiv.style.display = 'block';
+                memoriesRef.on('value', (snapshot) => {
+                    const data = snapshot.val();
+                    if (data && Array.isArray(data)) memories = data;
+                    else if (data && typeof data === 'object') memories = Object.values(data);
+                    else memories = [];
+                    rebuildNetwork();
+                    draw();
+                    if (loadingDiv) loadingDiv.style.display = 'none';
+                    const hint = document.getElementById('emptyHint');
+                    if (hint) hint.style.display = memories.length === 0 ? 'block' : 'none';
+                });
+            }
+            
+            function onMouseDown(e) {
+                e.preventDefault();
+                isDragging = true;
+                dragStartX = e.clientX;
+                dragStartY = e.clientY;
+                lastOffsetX = offsetX;
+                lastOffsetY = offsetY;
+                canvas.style.cursor = 'grabbing';
+            }
+            
+            function onMouseMove(e) {
+                if (!isDragging) return;
+                const dx = e.clientX - dragStartX;
+                const dy = e.clientY - dragStartY;
+                offsetX = lastOffsetX + dx;
+                offsetY = lastOffsetY + dy;
+                draw();
+            }
+            
+            function onMouseUp(e) {
+                isDragging = false;
+                canvas.style.cursor = 'grab';
+                draw();
+            }
+            
+            function getTouchDistance(touches) {
+                const dx = touches[0].clientX - touches[1].clientX;
+                const dy = touches[0].clientY - touches[1].clientY;
+                return Math.hypot(dx, dy);
+            }
+            
+            function getTouchCenter(touches) {
+                return {
+                    x: (touches[0].clientX + touches[1].clientX) / 2,
+                    y: (touches[0].clientY + touches[1].clientY) / 2
+                };
+            }
+            
+            function onTouchStart(e) {
+                e.preventDefault();
+                const touches = e.touches;
+                if (touches.length === 1) {
+                    isDragging = true;
+                    dragStartX = touches[0].clientX;
+                    dragStartY = touches[0].clientY;
+                    lastOffsetX = offsetX;
+                    lastOffsetY = offsetY;
+                } else if (touches.length === 2) {
+                    isDragging = false;
+                    initialPinchDistance = getTouchDistance(touches);
+                    initialScale = scale;
+                }
+            }
+            
+            function onTouchMove(e) {
+                e.preventDefault();
+                const touches = e.touches;
+                if (touches.length === 1 && isDragging) {
+                    const dx = touches[0].clientX - dragStartX;
+                    const dy = touches[0].clientY - dragStartY;
+                    offsetX = lastOffsetX + dx;
+                    offsetY = lastOffsetY + dy;
+                    draw();
+                } else if (touches.length === 2 && initialPinchDistance > 0) {
+                    const newDistance = getTouchDistance(touches);
+                    let newScale = initialScale * (newDistance / initialPinchDistance);
+                    newScale = Math.min(Math.max(newScale, 0.4), 3.5);
+                    const center = getTouchCenter(touches);
+                    const rect = canvas.getBoundingClientRect();
+                    const canvasCenterX = (center.x - rect.left) * (width / rect.width);
+                    const canvasCenterY = (center.y - rect.top) * (height / rect.height);
+                    const worldX = (canvasCenterX - offsetX) / scale;
+                    const worldY = (canvasCenterY - offsetY) / scale;
+                    scale = newScale;
+                    offsetX = canvasCenterX - worldX * scale;
+                    offsetY = canvasCenterY - worldY * scale;
+                    draw();
+                }
+            }
+            
+            function onTouchEnd(e) {
+                e.preventDefault();
+                const touches = e.touches;
+                if (touches.length === 0) {
+                    isDragging = false;
+                    initialPinchDistance = 0;
+                    draw();
+                } else if (touches.length === 1) {
+                    initialPinchDistance = 0;
+                    isDragging = true;
+                    dragStartX = touches[0].clientX;
+                    dragStartY = touches[0].clientY;
+                    lastOffsetX = offsetX;
+                    lastOffsetY = offsetY;
+                } else {
+                    initialPinchDistance = 0;
+                }
+            }
+            
+            function resizeCanvas() {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                canvas.width = width;
+                canvas.height = height;
+                draw();
+            }
+            
+            function animate() {
+                updateNodes();
+                draw();
+                animationId = requestAnimationFrame(animate);
+            }
+            
+            function bindEvents() {
+                canvas.addEventListener('mousedown', onMouseDown);
+                window.addEventListener('mousemove', onMouseMove);
+                window.addEventListener('mouseup', onMouseUp);
+                canvas.addEventListener('touchstart', onTouchStart, { passive: false });
+                canvas.addEventListener('touchmove', onTouchMove, { passive: false });
+                canvas.addEventListener('touchend', onTouchEnd);
+                canvas.addEventListener('touchcancel', onTouchEnd);
+                window.addEventListener('resize', () => resizeCanvas());
+            }
+            
+            function closeWelcome() {
+                const wel = document.getElementById('welcomeOverlay');
+                if (wel) { wel.classList.add('hide'); }
+            }
+            
+            function init() {
+                resizeCanvas();
+                bindEvents();
+                offsetX = width / 2;
+                offsetY = height / 2;
+                scale = 0.9;
+                animate();
+                loadFromFirebase();
+                
+                const closeBtn = document.getElementById('closeWelcomeBtn');
+                if (closeBtn) {
+                    closeBtn.onclick = function(e) {
+                        e.preventDefault();
+                        const wel = document.getElementById('welcomeOverlay');
+                        if (wel) { wel.classList.add('hide'); }
+                    };
+                }
+                
+                const modal = document.getElementById('modal');
+                const addBtn = document.getElementById('addBtn');
+                const memoryInput = document.getElementById('memoryInput');
+                const saveBtn = document.getElementById('saveMemoryBtn');
+                
+                function openModal() {
+                    modal.classList.add('active');
+                    memoryInput.value = '';
+                    memoryInput.focus();
+                }
+                
+                function closeModalAndSave() {
+                    const text = memoryInput.value;
+                    if (text.trim()) {
+                        addMemoryToFirebase(text);
+                    }
+                    modal.classList.remove('active');
+                }
+                
+                addBtn.addEventListener('click', openModal);
+                saveBtn.addEventListener('click', closeModalAndSave);
+                memoryInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') {
+                        closeModalAndSave();
+                    }
+                });
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) {
+                        modal.classList.remove('active');
+                    }
+                });
+            }
+            
+            init();
+        })();
+    </script>
+</body>
+</html>
